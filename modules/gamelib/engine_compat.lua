@@ -407,9 +407,9 @@ end
 
 if ThingType then
 	-- prefetch/preload of preview textures: our engine loads sprites lazily, so no-op
-	install(ThingType, "prefetchSpriteSheetsForPreview", function() end)
-	install(ThingType, "prefetchTexturePhase", function() end)
-	install(ThingType, "preparePreviewMovementTexture", function() end)
+	install(ThingType, "prefetchSpriteSheetsForPreview", function() return true end)
+	install(ThingType, "prefetchTexturePhase", function() return true end)
+	install(ThingType, "preparePreviewMovementTexture", function() return true end)
 	install(ThingType, "getResultingValue", function()
 		return 0
 	end)

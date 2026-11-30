@@ -4771,7 +4771,11 @@ function prepareMovementThingType(lookType)
 		return true
 	end
 
-	return thingType:preparePreviewMovementTexture()
+	local res = thingType:preparePreviewMovementTexture()
+	if res == nil then
+		return true
+	end
+	return res
 end
 
 function isPreviewMovementReady(previewOutfit, showPreviewCreature)
