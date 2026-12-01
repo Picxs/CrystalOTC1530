@@ -709,7 +709,7 @@ void Creature::updateWalkAnimation()
         return;
 
     // diagonal walk is taking longer than the animation, thus why don't animate continously
-    if (m_walkTimer.ticksElapsed() < getStepDuration() && m_walkedPixels == g_gameConfig.getSpriteSize()) {
+    if (m_walking && m_walkTimer.ticksElapsed() < getStepDuration() && m_walkedPixels == g_gameConfig.getSpriteSize()) {
         m_walkAnimationPhase = 0;
         m_walkCycleBaseOffset = 0.f;
         m_walkCycleLastTotal = 0.f;
@@ -724,6 +724,19 @@ void Creature::updateWalkAnimation()
         minFootDelay += 10;
         if (footAnimDelay > 1)
             footAnimDelay /= 1.5;
+    }
+
+    if (m_walkingAnimationSpeed > 0) {
+        const int footDelay = std::clamp<int>(m_walkingAnimationSpeed / footAnimDelay, minFootDelay, maxFootDelay);
+        if (m_footTimer.ticksElapsed() >= footDelay) {
+            if (m_walkAnimationPhase >= footAnimPhases)
+                m_walkAnimationPhase = 1;
+            else
+                ++m_walkAnimationPhase;
+
+            m_footTimer.restart();
+        }
+        return;
     }
 
     // Approach 1: Cadence ceiling with inter-tile continuity.
@@ -1430,6 +1443,9 @@ void Creature::setStaticWalking(const uint16_t v) {
         m_walkAnimationPhase = 0;
         return;
     }
+
+    m_walkAnimationPhase = 1;
+    m_footTimer.restart();
 
     m_walkUpdateEvent = g_dispatcher.cycleEvent([self = static_self_cast<Creature>()] {
         self->updateWalkAnimation();
