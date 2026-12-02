@@ -153,6 +153,8 @@ public:
     const TilePtr& getTile(const Position& pos);
     TileList getTiles(int8_t floor = -1);
     void cleanTile(const Position& pos);
+    void beginTileDescription(const Position& pos);
+    void endTileDescription(const Position& pos);
     void scheduleStaticTextCleanup(const Position& pos);
 
     void beginGhostMode(float opacity);
@@ -284,6 +286,7 @@ private:
     AwareRange m_awareRange;
 
     bool m_floatingEffect{ true };
+    bool m_suppressMinimapUpdate{ false };
 };
 
 extern Map g_map;

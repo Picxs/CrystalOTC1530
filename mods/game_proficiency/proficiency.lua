@@ -148,7 +148,7 @@ function init()
 		onOpenForge = onOpenExaltationForge
 	})
 	connect(g_things, {
-		onLoadDat = loadProficiencyJson
+		onLoadDat = onLoadDatProficiency
 	})
 end
 
@@ -168,7 +168,7 @@ function terminate()
 		onOpenForge = onOpenExaltationForge
 	})
 	disconnect(g_things, {
-		onLoadDat = loadProficiencyJson
+		onLoadDat = onLoadDatProficiency
 	})
 end
 
@@ -268,10 +268,16 @@ function onGameEnd()
 	WeaponProficiency:reset()
 end
 
-function loadProficiencyJson()
-	ProficiencyData:loadProficiencyJson()
+function onLoadDatProficiency()
+	WeaponProficiency._itemCacheBuilt = false
+	ProficiencyData:loadProficiencyJson(true)
+end
 
-	if StatsBar and StatsBar.applyDefaultTopProficiencyLayout then
+function loadProficiencyJson()
+	local wasBuilt = WeaponProficiency._itemCacheBuilt
+	ProficiencyData:loadProficiencyJson(false)
+
+	if not wasBuilt and StatsBar and StatsBar.applyDefaultTopProficiencyLayout then
 		StatsBar.applyDefaultTopProficiencyLayout()
 	end
 end
@@ -1141,14 +1147,18 @@ function WeaponProficiency:updateMainButtons(currentData)
 	self.closeButton:setText("Close")
 end
 
-function WeaponProficiency:createItemCache()
+function WeaponProficiency:createItemCache(forceRebuild)
+	if not forceRebuild and self._itemCacheBuilt then
+		return
+	end
+
 	self.itemList[MarketCategory.WeaponsAll] = {}
 
 	for _, v in pairs(self.ItemCategory) do
 		self.itemList[v] = {}
 	end
 
-	local types = g_things.getThingTypes(ThingCategoryItem)
+	local types = g_things.getProficiencyThings and g_things.getProficiencyThings() or g_things.getThingTypes(ThingCategoryItem)
 
 	for _, itemType in pairs(types) do
 		local proficiencyId = itemType:getProficiencyId()
@@ -1183,6 +1193,10 @@ function WeaponProficiency:createItemCache()
 
 	for _, v in pairs(self.itemList) do
 		table.sort(v, sortByName)
+	end
+
+	if #self.itemList[MarketCategory.WeaponsAll] > 0 then
+		self._itemCacheBuilt = true
 	end
 end
 

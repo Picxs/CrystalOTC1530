@@ -649,7 +649,7 @@ local function unbindKeys()
 end
 
 local function onTeleport(player, newPos, oldPos)
-	if not newPos or not oldPos then
+	if not newPos or not oldPos or Position.equals(newPos, oldPos) then
 		return
 	end
 

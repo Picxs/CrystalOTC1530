@@ -1,4 +1,4 @@
-﻿-- chunkname: @/game_quickloot/quickloot.lua
+-- chunkname: @/game_quickloot/quickloot.lua
 
 QuickLoot = {}
 
@@ -244,7 +244,7 @@ function quickLootController:onGameEnd()
 end
 
 function QuickLoot.Define()
-	function QuickLoot.filter(widget, isChecked)
+	function QuickLoot.filter(widget, isChecked, skipServerSync)
 		widget:setChecked(true)
 
 		isChecked = true
@@ -270,8 +270,15 @@ function QuickLoot.Define()
 			QuickLoot.data.filter = 2
 		end
 
-		g_game.requestQuickLootBlackWhiteList(getFilter(QuickLoot.data.filter), #QuickLoot.data.loots[QuickLoot.data.filter], QuickLoot.data.loots[QuickLoot.data.filter])
-		QuickLoot.loadFilterItems()
+		if not skipServerSync then
+			g_game.requestQuickLootBlackWhiteList(getFilter(QuickLoot.data.filter), #QuickLoot.data.loots[QuickLoot.data.filter], QuickLoot.data.loots[QuickLoot.data.filter])
+		end
+
+		if quickLootController.ui:isVisible() then
+			QuickLoot.loadFilterItems()
+		else
+			QuickLoot._filterDirty = true
+		end
 	end
 
 	function QuickLoot.lootExists(itemId, filter)
@@ -292,6 +299,8 @@ function QuickLoot.Define()
 
 		if quickLootController.ui:isVisible() then
 			QuickLoot.loadFilterItems()
+		else
+			QuickLoot._filterDirty = true
 		end
 	end
 
@@ -314,6 +323,8 @@ function QuickLoot.Define()
 
 		if quickLootController.ui:isVisible() then
 			QuickLoot.loadFilterItems()
+		else
+			QuickLoot._filterDirty = true
 		end
 	end
 
@@ -369,9 +380,6 @@ function QuickLoot.Define()
 	end
 
 	function QuickLoot.start(quickLootFallbackToMainContainer, lootContainers)
-		local player = g_game.getLocalPlayer()
-		local vipPanel = quickLootController.ui.information.vipPanel
-		local loots = lootContainers
 		local fallback = quickLootFallbackToMainContainer
 
 		QuickLoot.lastQuickLootFallback = fallback
@@ -387,14 +395,37 @@ function QuickLoot.Define()
 			end
 		end
 
-		QuickLoot.loadFilterItems()
+		QuickLoot._bagsDirty = true
+		QuickLoot._filterDirty = true
 
-		local filter = {
-			[1] = "skipped",
-			[2] = "accepted"
-		}
+		if quickLootController.ui and quickLootController.ui:isVisible() then
+			QuickLoot.refreshUI()
+		end
+	end
 
-		QuickLoot.filter(quickLootController.ui.filters[filter[QuickLoot.data.filter]], true)
+	function QuickLoot.refreshUI()
+		if not quickLootController.ui then
+			return
+		end
+
+		local fallback = QuickLoot.lastQuickLootFallback or false
+		local lootContainers = QuickLoot.lootContainers or {}
+
+		if QuickLoot._filterDirty then
+			local filter = {
+				[1] = "skipped",
+				[2] = "accepted"
+			}
+
+			QuickLoot.filter(quickLootController.ui.filters[filter[QuickLoot.data.filter]], true, true)
+			QuickLoot._filterDirty = false
+		end
+
+		if not QuickLoot._bagsDirty then
+			return
+		end
+
+		QuickLoot._bagsDirty = false
 		quickLootController.ui.list:getLayout():disableUpdates()
 		quickLootController.ui.list:destroyChildren()
 		quickLootController.ui.fallbackPanel.checkbox:setChecked(fallback)
@@ -808,6 +839,10 @@ function QuickLoot.Define()
 
 		quickLootController.ui:show()
 		g_modalManager.show(quickLootController.ui)
+
+		if g_game.isOnline() and (QuickLoot._bagsDirty or QuickLoot._filterDirty) then
+			QuickLoot.refreshUI()
+		end
 	end
 
 	function QuickLoot.hide()

@@ -407,6 +407,8 @@ bool ThingTypeManager::loadStaticData(const std::string& file)
 
         // if reload, start again
         m_monsterRaces.clear();
+        m_monsterRaceIdsCache.clear();
+        m_monsterRaceIdsCacheDirty = true;
         m_houses.clear();
 
         // house catalogue (Cyclopedia house auction: names, rent, sqms, city)
@@ -601,6 +603,28 @@ RaceList ThingTypeManager::getRacesByName(const std::string& searchString)
         }
     }
     return result;
+}
+
+const std::vector<uint16_t>& ThingTypeManager::getAllMonsterRaceIds()
+{
+    if (!m_monsterRaceIdsCacheDirty) {
+        return m_monsterRaceIdsCache;
+    }
+
+    m_monsterRaceIdsCache.clear();
+    m_monsterRaceIdsCache.reserve(m_monsterRaces.size());
+
+    for (const auto& race : m_monsterRaces) {
+        if (race.boss || race.raceId == 0 || race.raceId > std::numeric_limits<uint16_t>::max()) {
+            continue;
+        }
+        m_monsterRaceIdsCache.emplace_back(static_cast<uint16_t>(race.raceId));
+    }
+
+    std::sort(m_monsterRaceIdsCache.begin(), m_monsterRaceIdsCache.end());
+    m_monsterRaceIdsCache.erase(std::unique(m_monsterRaceIdsCache.begin(), m_monsterRaceIdsCache.end()), m_monsterRaceIdsCache.end());
+    m_monsterRaceIdsCacheDirty = false;
+    return m_monsterRaceIdsCache;
 }
 
 #ifdef FRAMEWORK_EDITOR

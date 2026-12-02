@@ -72,6 +72,7 @@ public:
 
     const RaceType& getRaceData(uint32_t raceId);
     RaceList getRacesByName(const std::string& searchString);
+    const std::vector<uint16_t>& getAllMonsterRaceIds();
     const HouseList& getHouseList() { return m_houses; }
 
     const ThingTypePtr& getNullThingType() { return m_nullThingType; }
@@ -117,6 +118,8 @@ private:
     std::unique_ptr<nlohmann::json> m_catalogContent;
     ThingTypeList m_proficiencyThingsCache;
     bool m_proficiencyThingsCacheDirty{ true };
+    std::vector<uint16_t> m_monsterRaceIdsCache;
+    bool m_monsterRaceIdsCacheDirty{ true };
 
 #ifdef FRAMEWORK_EDITOR
     ItemTypePtr m_nullItemType;
