@@ -1,4 +1,4 @@
-﻿-- chunkname: @/game_viplist/viplist.lua
+-- chunkname: @/game_viplist/viplist.lua
 
 vipWindow = nil
 vipButton = nil
@@ -13,7 +13,7 @@ editableGroupCount = 1
 local globalSettings = {
 	hideOfflineVips = false,
 	showGrouped = false,
-	vipSortOrder = {}
+	vipSortOrder = {},
 }
 
 local function normalizeVipSortForSave(value)
@@ -30,7 +30,7 @@ function getVipWidgetConfig()
 	return {
 		hideOfflineVips = globalSettings.hideOfflineVips == true,
 		showGrouped = globalSettings.showGrouped == true,
-		vipSortOrder = normalizeVipSortForSave(globalSettings.vipSortOrder and globalSettings.vipSortOrder[1])
+		vipSortOrder = normalizeVipSortForSave(globalSettings.vipSortOrder and globalSettings.vipSortOrder[1]),
 	}
 end
 
@@ -54,7 +54,7 @@ local function loadVipWidgetConfigFromSidebar()
 
 	if type(section.vipSortOrder) == "string" and section.vipSortOrder ~= "" then
 		globalSettings.vipSortOrder = {
-			section.vipSortOrder
+			section.vipSortOrder,
 		}
 	end
 end
@@ -127,7 +127,7 @@ local function applyVipListLabelTooltip(widget)
 
 	local lines = {
 		tr("Name: %s", name),
-		tr("Status: %s", vipStatusDisplayText(widget.vipState))
+		tr("Status: %s", vipStatusDisplayText(widget.vipState)),
 	}
 	local desc = widget.vipDescription
 
@@ -145,17 +145,24 @@ function controllerVip:onInit()
 	Keybind.bind("Windows", "Show/hide VIP list", {
 		{
 			type = KEY_DOWN,
-			callback = toggle
-		}
+			callback = toggle,
+		},
 	})
 
-	vipButton = modules.game_mainpanel.addToggleButton("vipListButton", tr("Open VIP List"), "/images/options/button_vip_list", toggle, false, 3)
+	vipButton = modules.game_mainpanel.addToggleButton(
+		"vipListButton",
+		tr("Open VIP List"),
+		"/images/options/button_vip_list",
+		toggle,
+		false,
+		3
+	)
 	vipWindow = g_ui.loadUI("viplist")
 
 	controllerVip:registerEvents(g_game, {
 		onAddVip = onAddVip,
 		onVipStateChange = onVipStateChange,
-		onVipGroupChange = onVipGroupChange
+		onVipGroupChange = onVipGroupChange,
 	})
 	refresh()
 	vipWindow:setup()
@@ -209,7 +216,7 @@ function controllerVip:onTerminate()
 		editVipWindow,
 		vipWindow,
 		vipButton,
-		addGroupWindow
+		addGroupWindow,
 	}
 
 	for _, widget in ipairs(ArrayWidgets) do
@@ -305,7 +312,29 @@ function refresh()
 	vipWindow:setContentMinimumHeight(38)
 end
 
+local showGroupsEvent = nil
+
+local function scheduleShowGroups()
+	if showGroupsEvent then
+		return
+	end
+
+	showGroupsEvent = scheduleEvent(function()
+		showGroupsEvent = nil
+
+		if vipWindow and not vipWindow:isDestroyed() and globalSettings.showGrouped then
+			showGroups()
+		end
+	end, 30)
+end
+
 function clear()
+	if showGroupsEvent then
+		removeEvent(showGroupsEvent)
+
+		showGroupsEvent = nil
+	end
+
 	local vipList = vipWindow:getChildById("contentsPanel")
 
 	vipList:destroyChildren()
@@ -465,7 +494,9 @@ function createEditWindow(widget)
 		local editVipBaseHeight = 301
 		local editVipHeightPerGroup = 15
 
-		editVipWindow:setSize(string.format("%d %d", editVipBaseWidth, editVipBaseHeight + editVipHeightPerGroup * #vipGroups))
+		editVipWindow:setSize(
+			string.format("%d %d", editVipBaseWidth, editVipBaseHeight + editVipHeightPerGroup * #vipGroups)
+		)
 	end
 
 	editVipWindow.groups:destroyChildren()
@@ -548,7 +579,7 @@ function createEditWindow(widget)
 			vipInfo[name] = {
 				description = description,
 				iconId = iconId,
-				notifyLogin = notify
+				notifyLogin = notify,
 			}
 		else
 			vipInfo[name] = nil
@@ -746,7 +777,12 @@ function compareVips(a, b)
 			if a:getText() ~= nil and b:getText() ~= nil and a:getText():lower() ~= b:getText():lower() then
 				return a:getText():lower() < b:getText():lower()
 			end
-		elseif (orderType == "byType" or orderType == "type") and a.iconId ~= nil and b.iconId ~= nil and a.iconId ~= b.iconId then
+		elseif
+			(orderType == "byType" or orderType == "type")
+			and a.iconId ~= nil
+			and b.iconId ~= nil
+			and a.iconId ~= b.iconId
+		then
 			return a.iconId > b.iconId
 		end
 	end
@@ -763,11 +799,11 @@ function onAddVip(id, name, state, description, iconId, notify, groupID, bool)
 			vipDesc = description,
 			icon = iconId,
 			hasNotify = notify,
-			vipGroups = groupID
+			vipGroups = groupID,
 		}
 
 		if globalSettings.showGrouped then
-			showGroups()
+			scheduleShowGroups()
 
 			return
 		end
@@ -843,7 +879,7 @@ function onAddVip(id, name, state, description, iconId, notify, groupID, bool)
 			g_game.openPrivateChannel(label:getText())
 
 			return true
-		end
+		end,
 	})
 
 	if state == VipState.Offline and globalSettings.hideOfflineVips then
@@ -856,13 +892,24 @@ function onAddVip(id, name, state, description, iconId, notify, groupID, bool)
 	for i = 1, childrenCount do
 		local child = vipList:getChildByIndex(i)
 
-		if state == VipState.Online and child.vipState ~= VipState.Online and getSortedBy() == "status" or label.iconId > child.iconId and getSortedBy() == "type" then
+		if
+			state == VipState.Online and child.vipState ~= VipState.Online and getSortedBy() == "status"
+			or label.iconId > child.iconId and getSortedBy() == "type"
+		then
 			vipList:insertChild(i, label)
 
 			return
 		end
 
-		if (state ~= VipState.Online and child.vipState ~= VipState.Online or state == VipState.Online and child.vipState == VipState.Online) and getSortedBy() == "status" or label.iconId == child.iconId and getSortedBy() == "type" or getSortedBy() == "name" then
+		if
+			(
+					state ~= VipState.Online and child.vipState ~= VipState.Online
+					or state == VipState.Online and child.vipState == VipState.Online
+				)
+				and getSortedBy() == "status"
+			or label.iconId == child.iconId and getSortedBy() == "type"
+			or getSortedBy() == "name"
+		then
 			local childText = child:getText():lower()
 			local length = math.min(childText:len(), nameLower:len())
 
@@ -903,7 +950,9 @@ function onVipStateChange(id, state, groupID)
 	end
 
 	if notify and state ~= VipState.Pending then
-		modules.game_textmessage.displayFailureMessage(state == VipState.Online and tr("%s has logged in.", name) or tr("%s has logged out.", name))
+		modules.game_textmessage.displayFailureMessage(
+			state == VipState.Online and tr("%s has logged in.", name) or tr("%s has logged out.", name)
+		)
 	end
 end
 
@@ -966,7 +1015,7 @@ function onVipListMousePress(widget, mousePos, mouseButton)
 
 	local menuPos = {
 		x = mousePos.x,
-		y = mousePos.y
+		y = mousePos.y,
 	}
 	local menuSize = menu:getSize()
 	local screenSize = g_window.getSize()
@@ -1007,7 +1056,7 @@ function onVipListLabelMousePress(widget, mousePos, mouseButton)
 	if not isGroup then
 		if isVip and widget.vipState == VipState.Online then
 			menu:addOption(tr("Exiva %s", widget:getText()), function()
-				g_game.talk(string.format("exiva \"%s\"", widget:getText()), true)
+				g_game.talk(string.format('exiva "%s"', widget:getText()), true)
 			end)
 		end
 
@@ -1101,7 +1150,7 @@ function onVipListLabelMousePress(widget, mousePos, mouseButton)
 
 	local menuPos = {
 		x = mousePos.x,
-		y = mousePos.y
+		y = mousePos.y,
 	}
 	local menuSize = menu:getSize()
 	local screenSize = g_window.getSize()
@@ -1137,7 +1186,10 @@ end
 
 function createAddGroupWindow()
 	if maxVipGroups < 1 then
-		displayInfoBox(tr("Maximum of User-Created Groups Reached"), "You have already reached the maximum of groups you can create yourself.")
+		displayInfoBox(
+			tr("Maximum of User-Created Groups Reached"),
+			"You have already reached the maximum of groups you can create yourself."
+		)
 
 		return
 	end
@@ -1330,7 +1382,7 @@ function showGroups(sortType)
 				g_game.openPrivateChannel(playerWidget:getText())
 
 				return true
-			end
+			end,
 		})
 
 		return playerWidget

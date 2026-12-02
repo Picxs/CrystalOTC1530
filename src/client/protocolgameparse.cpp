@@ -1467,7 +1467,9 @@ void ProtocolGame::parseFloorDescription(const InputMessagePtr& msg)
         }
 
         g_dispatcher.addEvent([] { g_lua.callGlobalField("g_game", "onMapDescription"); });
-        g_lua.callGlobalField("g_game", "onTeleport", m_localPlayer, pos, oldPos);
+        if (pos != oldPos) {
+            g_lua.callGlobalField("g_game", "onTeleport", m_localPlayer, pos, oldPos);
+        }
     }
 
     const auto& range = g_map.getAwareRange();
@@ -1496,7 +1498,9 @@ void ProtocolGame::parseMapDescription(const InputMessagePtr& msg)
     }
 
     g_dispatcher.addEvent([] { g_lua.callGlobalField("g_game", "onMapDescription"); });
-    g_lua.callGlobalField("g_game", "onTeleport", m_localPlayer, pos, oldPos);
+    if (pos != oldPos) {
+        g_lua.callGlobalField("g_game", "onTeleport", m_localPlayer, pos, oldPos);
+    }
 }
 
 void ProtocolGame::parseMapMoveNorth(const InputMessagePtr& msg)
@@ -4031,7 +4035,11 @@ int ProtocolGame::setFloorDescription(const InputMessagePtr& msg, const int x, c
 
 int ProtocolGame::setTileDescription(const InputMessagePtr& msg, const Position position)
 {
-    g_map.cleanTile(position);
+    struct ScopedTileDescription {
+        Position pos;
+        explicit ScopedTileDescription(const Position& p) : pos(p) { g_map.beginTileDescription(pos); }
+        ~ScopedTileDescription() { g_map.endTileDescription(pos); }
+    } tileGuard(position);
 
     bool gotEffect = false;
     for (auto stackPos = 0; stackPos < 256; ++stackPos) {
@@ -4699,23 +4707,9 @@ namespace
         return static_cast<uint8_t>(std::min<uint32_t>(rawDays, 255));
     }
 
-    std::vector<uint16_t> getAllMonsterRaceIds()
+    const std::vector<uint16_t>& getAllMonsterRaceIds()
     {
-        const auto races = g_things.getRacesByName("");
-        std::vector<uint16_t> raceIds;
-        raceIds.reserve(races.size());
-
-        for (const auto& race : races) {
-            // race.raceId is uint32_t; bound to uint16_t for the preferred-slot packet.
-            if (race.boss || race.raceId == 0 || race.raceId > std::numeric_limits<uint16_t>::max()) {
-                continue;
-            }
-            raceIds.emplace_back(static_cast<uint16_t>(race.raceId));
-        }
-
-        std::sort(raceIds.begin(), raceIds.end());
-        raceIds.erase(std::unique(raceIds.begin(), raceIds.end()), raceIds.end());
-        return raceIds;
+        return g_things.getAllMonsterRaceIds();
     }
 
     std::map<std::string, uint32_t> toBountyHeaderMap(const TaskBoardBountyHeaderData& header)
@@ -5605,11 +5599,11 @@ void ProtocolGame::parseItemsPrice(const InputMessagePtr& msg)
     for (auto i = 0; i < priceCount; ++i) {
         const uint16_t itemId = msg->getU16(); // item client id
         if (g_game.getClientVersion() >= 1281) {
-            const auto& item = Item::create(itemId);
+            auto* thingType = g_things.getRawThingType(itemId, ThingCategoryItem);
 
             // note: vanilla client allows made-up client ids
             // their classification is assumed as 0
-            if (item && item->getId() != 0 && item->getClassification() > 0) {
+            if (thingType && !thingType->isNull() && thingType->getClassification() > 0) {
                 msg->getU8();
             }
             msg->getU64(); // price

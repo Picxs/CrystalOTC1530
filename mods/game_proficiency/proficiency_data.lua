@@ -1,4 +1,4 @@
-﻿-- chunkname: @/mods/game_proficiency/proficiency_data.lua
+-- chunkname: @/mods/game_proficiency/proficiency_data.lua
 
 if not ProficiencyData then
 	ProficiencyData = {}
@@ -197,7 +197,11 @@ local function convertModifierRawValue(lookup, perkType, rawValue)
 	return rawValue / 10000
 end
 
-function ProficiencyData:loadProficiencyJsonContentOnly()
+function ProficiencyData:loadProficiencyJsonContentOnly(forceReload)
+	if not forceReload and self._contentLoaded and self.content and next(self.content) ~= nil then
+		return true
+	end
+
 	self.content = {}
 
 	local file = "/json/proficiencies.json"
@@ -224,18 +228,22 @@ function ProficiencyData:loadProficiencyJsonContentOnly()
 		self.content[ProficiencyId] = data
 	end
 
+	self._contentLoaded = true
+
 	return true
 end
 
-function ProficiencyData:loadProficiencyJson()
-	if not self:loadProficiencyJsonContentOnly() then
+function ProficiencyData:loadProficiencyJson(forceRebuildItems)
+	if not self:loadProficiencyJsonContentOnly(false) then
 		return
 	end
 
 	if WeaponProficiency and WeaponProficiency.createItemCache then
-		pcall(function()
-			WeaponProficiency:createItemCache()
-		end)
+		if forceRebuildItems or not WeaponProficiency._itemCacheBuilt then
+			pcall(function()
+				WeaponProficiency:createItemCache(forceRebuildItems)
+			end)
+		end
 	end
 end
 

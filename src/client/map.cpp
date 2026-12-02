@@ -121,7 +121,7 @@ void Map::notificateTileUpdate(const Position& pos, const ThingPtr& thing, const
         mapView->onTileUpdate(pos, thing, operation);
     }
 
-    if (thing && thing->isItem()) {
+    if (!m_suppressMinimapUpdate && thing && thing->isItem()) {
         g_minimap.updateTile(pos, getTile(pos));
     }
 }
@@ -440,6 +440,48 @@ void Map::cleanTile(const Position& pos)
     }
 
     scheduleStaticTextCleanup(pos);
+}
+
+void Map::beginTileDescription(const Position& pos)
+{
+    m_suppressMinimapUpdate = true;
+
+    if (!pos.isMapPosition())
+        return;
+
+    const auto it = m_floors[pos.z].tileBlocks.find(getBlockIndex(pos));
+    if (it != m_floors[pos.z].tileBlocks.end()) {
+        auto& block = it->second;
+        if (const auto& tile = block.get(pos)) {
+            tile->clean();
+            notificateTileUpdate(pos, nullptr, Otc::OPERATION_CLEAN);
+        }
+    }
+
+    scheduleStaticTextCleanup(pos);
+}
+
+void Map::endTileDescription(const Position& pos)
+{
+    m_suppressMinimapUpdate = false;
+
+    if (!pos.isMapPosition())
+        return;
+
+    const auto it = m_floors[pos.z].tileBlocks.find(getBlockIndex(pos));
+    if (it != m_floors[pos.z].tileBlocks.end()) {
+        auto& block = it->second;
+        if (const auto& tile = block.get(pos)) {
+            if (tile->canErase()) {
+                block.remove(pos);
+                g_minimap.updateTile(pos, nullptr);
+            } else {
+                g_minimap.updateTile(pos, tile);
+            }
+        } else {
+            g_minimap.updateTile(pos, nullptr);
+        }
+    }
 }
 
 void Map::scheduleStaticTextCleanup(const Position& pos)

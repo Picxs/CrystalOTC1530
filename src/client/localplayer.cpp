@@ -462,10 +462,21 @@ void LocalPlayer::setInventoryItem(const Otc::InventorySlot inventory, const Ite
         return;
     }
 
-    if (m_inventoryItems[inventory] == item)
+    const auto& oldItem = m_inventoryItems[inventory];
+    if (oldItem == item)
         return;
 
-    const auto& oldItem = m_inventoryItems[inventory];
+    if (oldItem && item
+        && oldItem->getId() == item->getId()
+        && oldItem->getCountOrSubType() == item->getCountOrSubType()
+        && oldItem->getTier() == item->getTier()
+        && oldItem->getCharges() == item->getCharges()
+        && oldItem->getDurationTime() == item->getDurationTime()
+        && oldItem->getShaderId() == item->getShaderId()
+        && oldItem->getTooltip() == item->getTooltip()) {
+        return;
+    }
+
     m_inventoryItems[inventory] = item;
 
     if (item && g_game.getFeature(Otc::GameThingClock) && item->getDurationTime() > 0
